@@ -229,8 +229,8 @@ export default function Home() {
 
         {error && (
           <div className="banner">
-            {/ANTHROPIC_API_KEY|api key/i.test(error.message)
-              ? "The server is missing ANTHROPIC_API_KEY. Add it to .env.local (or your Vercel project) and restart."
+            {/api key|api_key|unauthor|401|invalid_api/i.test(error.message)
+              ? "The server can't authenticate with the model provider. Check the active provider's key (GROQ_API_KEY by default) in .env.local — or your Vercel project — and restart."
               : `Something went wrong: ${error.message}`}
           </div>
         )}

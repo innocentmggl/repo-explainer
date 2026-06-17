@@ -1,6 +1,6 @@
-import { anthropic } from "@ai-sdk/anthropic";
 import { streamText, tool } from "ai";
 import { z } from "zod";
+import { getModel } from "@/lib/model";
 import {
   parseRepo,
   getDefaultBranch,
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   }
 
   const result = streamText({
-    model: anthropic("claude-sonnet-4-6"),
+    model: getModel(),
     maxSteps: 12,
     system: `You are Repo Explainer, an agent that reads a real GitHub repository and explains it.
 

@@ -2,9 +2,9 @@
 
 > Point an AI agent at any public GitHub repository. It crawls the file tree, reads the files that matter, and explains the architecture — citing the real source as it goes.
 
-Built with **Next.js (App Router)**, the **Vercel AI SDK**, and **Claude** (Anthropic). The agent runs a real tool-use loop: it decides which files to open, reads them through the GitHub API, and grounds every answer in code it actually saw. The UI streams the agent's tool calls live as a **crawl log**, so you watch it work.
+Built with **Next.js (App Router)** and the **Vercel AI SDK**, running on a **free, open-source model** by default (**Llama 3.3 70B** via Groq). The agent runs a real tool-use loop: it decides which files to open, reads them through the GitHub API, and grounds every answer in code it actually saw. The UI streams the agent's tool calls live as a **crawl log**, so you watch it work.
 
-![Repo Explainer](https://img.shields.io/badge/Next.js-15-000) ![AI SDK](https://img.shields.io/badge/Vercel_AI_SDK-4-d4f24a) ![Claude](https://img.shields.io/badge/Claude-Sonnet_4.6-cc785c)
+![Repo Explainer](https://img.shields.io/badge/Next.js-15-000) ![AI SDK](https://img.shields.io/badge/Vercel_AI_SDK-4-d4f24a) ![Model](https://img.shields.io/badge/Llama_3.3_70B-free-d4f24a)
 
 ## What it shows off
 
@@ -19,8 +19,9 @@ Built with **Next.js (App Router)**, the **Vercel AI SDK**, and **Claude** (Anth
 app/
   page.tsx          UI: repo connect bar, transcript, live crawl log, composer
   markdown.tsx      dependency-free Markdown renderer for the agent's prose
-  api/chat/route.ts the agent — streamText + tool-calling loop (Claude)
+  api/chat/route.ts the agent — streamText + tool-calling loop
 lib/
+  model.ts          swappable model provider (groq | ollama | anthropic)
   github.ts         GitHub REST wrapper: parse repo, file tree, read file
 ```
 
@@ -29,15 +30,34 @@ default branch, then hands Claude two tools bound to that repo. Claude loops
 (up to `maxSteps`) — listing files, reading the relevant ones — and streams a
 cited explanation back. Tool invocations render in the UI as the crawl log.
 
+## Choose your model
+
+The agent's brain is swappable with one env var, `MODEL_PROVIDER`:
+
+| Provider | Model | Key needed? | Deploys to Vercel? |
+| --- | --- | --- | --- |
+| **`groq`** (default) | Llama 3.3 70B (open source) | free key | ✅ yes |
+| **`ollama`** | any local model, e.g. `llama3.3` | **none** | ❌ local only |
+| **`anthropic`** | Claude Sonnet 4.6 | paid key | ✅ yes |
+
+> The key (when one is needed) lives **only** on the server — in `lib/model.ts`
+> and `.env.local` (gitignored). It's never bundled into the browser or
+> committed to git.
+
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local      # add your ANTHROPIC_API_KEY
+cp .env.example .env.local      # default provider is groq
 npm run dev                     # http://localhost:3000
 ```
 
-Get an API key at [console.anthropic.com](https://console.anthropic.com/).
+**Free hosted (default):** grab a free key at
+[console.groq.com/keys](https://console.groq.com/keys) and set `GROQ_API_KEY`.
+
+**Zero-key local:** install [Ollama](https://ollama.com), run `ollama pull llama3.3`,
+then set `MODEL_PROVIDER=ollama` — no API key at all.
+
 A `GITHUB_TOKEN` is optional — it lifts the GitHub rate limit from 60 to 5000
 requests/hour ([create one here](https://github.com/settings/tokens), no scopes
 needed for public repos).
@@ -48,8 +68,9 @@ This is the part people usually trip on with AI apps. Here it's three steps:
 
 1. **Push to GitHub**, then import the repo at [vercel.com/new](https://vercel.com/new). Vercel auto-detects Next.js — no config needed.
 2. **Add environment variables** in the Vercel project settings:
-   - `ANTHROPIC_API_KEY` (required)
+   - `GROQ_API_KEY` (required — free, the default provider)
    - `GITHUB_TOKEN` (optional, recommended)
+   - *(switch providers anytime with `MODEL_PROVIDER` + the matching key)*
 3. **Deploy.** That's it.
 
 Why it just works here, when AI deploys often don't:
@@ -60,7 +81,7 @@ Why it just works here, when AI deploys often don't:
 
 ## How the agent thinks
 
-The system prompt tells Claude to start broad (`list_files`), read only
+The system prompt tells the agent to start broad (`list_files`), read only
 high-signal files, cite paths in backticks, and admit when something isn't in
 the repo rather than guess. Tweak the loop in `app/api/chat/route.ts` —
 `maxSteps`, the system prompt, or add tools (search, blame, dependency graph).
