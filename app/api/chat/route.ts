@@ -52,23 +52,34 @@ How to work:
       list_files: tool({
         description:
           "List the repository's files as a recursive tree. Call this first to learn the structure. Returns paths and sizes; binary/vendored files are excluded.",
-        parameters: z.object({
-          subdirectory: z
-            .string()
-            .optional()
-            .describe("Optional path prefix to filter to, e.g. 'src' or 'packages/core'."),
-        }),
+        // Coerce null -> {} before validation: some open-source models call a
+        // tool with all-optional params as `null` rather than an empty object.
+        parameters: z.preprocess(
+          (v) => v ?? {},
+          z.object({
+            subdirectory: z
+              .string()
+              .optional()
+              .describe("Optional path prefix to filter to, e.g. 'src' or 'packages/core'."),
+          }),
+        ),
         execute: async ({ subdirectory }) => {
-          const tree = await getRepoTree(parsed, branch);
-          const files = tree
-            .filter((e) => e.type === "blob")
-            .filter((e) => (subdirectory ? e.path.startsWith(subdirectory) : true))
-            .map((e) => e.path);
-          return {
-            count: files.length,
-            files: files.slice(0, 600),
-            truncated: files.length > 600,
-          };
+          try {
+            const tree = await getRepoTree(parsed, branch);
+            const files = tree
+              .filter((e) => e.type === "blob")
+              .filter((e) => (subdirectory ? e.path.startsWith(subdirectory) : true))
+              .map((e) => e.path);
+            return {
+              count: files.length,
+              files: files.slice(0, 600),
+              truncated: files.length > 600,
+            };
+          } catch (e) {
+            // Return the error to the model instead of killing the stream,
+            // so it can explain the failure rather than crashing.
+            return { error: (e as Error).message };
+          }
         },
       }),
       read_file: tool({
@@ -88,5 +99,8 @@ How to work:
     },
   });
 
-  return result.toDataStreamResponse();
+  return result.toDataStreamResponse({
+    getErrorMessage: (error) =>
+      error instanceof Error ? error.message : String(error),
+  });
 }
