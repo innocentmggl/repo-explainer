@@ -74,7 +74,7 @@ async function gh(path: string) {
   const body = await res.text().catch(() => "");
 
   if (res.status === 404) {
-    throw new RepoError("not_found", "No repository found at this URL", 404);
+    throw new RepoError("not_found", "No repository found at this URL.", 404);
   }
   if (res.status === 401) {
     throw new RepoError("auth", "GitHub rejected the credentials — check GITHUB_TOKEN.", 401);
