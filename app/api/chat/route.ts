@@ -3,9 +3,11 @@ import { z } from "zod";
 import { getModel } from "@/lib/model";
 import {
   parseRepo,
-  getDefaultBranch,
+  validateRepo,
   getRepoTree,
   getFileContent,
+  RepoError,
+  statusForCode,
 } from "@/lib/github";
 
 // Allow the agent up to 60s to read files and reason. Streaming keeps the
@@ -19,18 +21,17 @@ export async function POST(req: Request) {
     return new Response("Missing repo", { status: 400 });
   }
 
-  let parsed;
+  // Parse + validate the repo up front (exists, not empty, has files) so the
+  // agent never starts against a repo it can't read. Reuses the same typed
+  // errors as the /api/repo pre-flight check.
+  let parsed, branch;
   try {
     parsed = parseRepo(repo);
+    ({ branch } = await validateRepo(parsed));
   } catch (e) {
-    return new Response((e as Error).message, { status: 400 });
-  }
-
-  // Resolve the default branch once so both tools share it.
-  let branch: string;
-  try {
-    branch = await getDefaultBranch(parsed);
-  } catch (e) {
+    if (e instanceof RepoError) {
+      return new Response(e.message, { status: statusForCode(e.code) });
+    }
     return new Response((e as Error).message, { status: 502 });
   }
 

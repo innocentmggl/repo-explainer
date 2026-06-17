@@ -59,9 +59,14 @@ function LogLine({ inv }: { inv: Invocation }) {
   );
 }
 
+type RepoMeta = { branch: string; fileCount: number };
+
 export default function Home() {
   const [repoInput, setRepoInput] = useState("");
   const [repo, setRepo] = useState<string | null>(null);
+  const [repoMeta, setRepoMeta] = useState<RepoMeta | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [repoError, setRepoError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const repoFieldRef = useRef<HTMLInputElement>(null);
 
@@ -81,12 +86,30 @@ export default function Home() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  function connect(value: string) {
+  async function connect(value: string) {
     const v = value.trim();
-    if (!v) return;
-    setRepo(v);
-    setRepoInput(v);
-    setMessages([]);
+    if (!v || checking) return;
+    setRepoError(null);
+    setChecking(true);
+    setRepo(null);
+    setRepoMeta(null);
+    try {
+      const res = await fetch(`/api/repo?repo=${encodeURIComponent(v)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setRepoError(data.error ?? "Could not validate that repository.");
+        return;
+      }
+      const full = `${data.owner}/${data.name}`;
+      setRepo(full);
+      setRepoInput(full);
+      setRepoMeta({ branch: data.branch, fileCount: data.fileCount });
+      setMessages([]);
+    } catch {
+      setRepoError("Network error while checking the repository.");
+    } finally {
+      setChecking(false);
+    }
   }
 
   function submit(e: FormEvent) {
@@ -133,17 +156,31 @@ export default function Home() {
             placeholder="owner/repo  ·  or paste a github.com URL"
             spellCheck={false}
             autoCapitalize="off"
+            disabled={checking}
           />
         </form>
-        <button className="btn btn-primary" onClick={() => connect(repoInput)}>
-          ▶ Analyze
+        <button
+          className="btn btn-primary"
+          onClick={() => connect(repoInput)}
+          disabled={checking || !repoInput.trim()}
+        >
+          {checking ? "Checking…" : "▶ Analyze"}
         </button>
-        {repo && (
+        {repo && repoMeta && (
           <span className="repo-chip">
             <span className="dot" /> {repo}
+            <span style={{ color: "var(--lime-dim)" }}>
+              · {repoMeta.branch} · {repoMeta.fileCount} files
+            </span>
           </span>
         )}
       </div>
+
+      {repoError && (
+        <div className="banner" role="alert" style={{ marginTop: 12 }}>
+          {repoError}
+        </div>
+      )}
 
       {/* transcript */}
       <section className="transcript">
