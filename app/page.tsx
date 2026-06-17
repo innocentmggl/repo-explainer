@@ -45,7 +45,7 @@ function LogLine({ inv }: { inv: Invocation }) {
     if (inv.result?.count != null) res = `${inv.result.count} files`;
   } else if (inv.toolName === "read_file") {
     arg = inv.args?.path ?? "";
-    if (inv.result?.error) res = "not found";
+    if (inv.result?.error) res = "No repository found at this URL";
     else if (inv.result?.content != null) res = bytes(inv.result.content.length);
   }
 
